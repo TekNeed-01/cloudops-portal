@@ -1,0 +1,42 @@
+name: OWASP ZAP Baseline Scan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap-scan:
+    name: ZAP Baseline Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate Target URL
+        run: |
+          if [ -z "${{ vars.ZAP_TARGET_URL }}" ]; then
+            echo "ZAP_TARGET_URL repository variable is not configured."
+            exit 1
+          fi
+
+      - name: Checkout Repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Run OWASP ZAP Baseline Scan
+        run: |
+          mkdir -p zap-reports
+
+          docker run --rm \
+            -v "$PWD/zap-reports:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+            -t "${{ vars.ZAP_TARGET_URL }}" \
+            -r zap-report.html
+
+      - name: Upload ZAP Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline-report
+          path: zap-reports/zap-report.html
+          if-no-files-found: ignore
