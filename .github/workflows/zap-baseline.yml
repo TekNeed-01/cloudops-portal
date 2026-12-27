@@ -3,6 +3,7 @@ name: OWASP ZAP Baseline Scan
 on:
   workflow_dispatch:
 
+# Give the workflow read-only access to the repository.
 permissions:
   contents: read
 
@@ -12,31 +13,44 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Check that the target URL has been configured in GitHub.
       - name: Validate Target URL
+        env:
+          ZAP_TARGET_URL: ${{ vars.ZAP_TARGET_URL }}
         run: |
-          if [ -z "${{ vars.ZAP_TARGET_URL }}" ]; then
+          if [ -z "$ZAP_TARGET_URL" ]; then
             echo "ZAP_TARGET_URL repository variable is not configured."
             exit 1
           fi
 
+      # Check out the application repository.
       - name: Checkout Repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
+      # Run the OWASP ZAP passive baseline scan.
       - name: Run OWASP ZAP Baseline Scan
+        env:
+          ZAP_TARGET_URL: ${{ vars.ZAP_TARGET_URL }}
         run: |
+          # Create the directory for ZAP reports.
           mkdir -p zap-reports
 
+          # Allow the ZAP container user to write reports
+          # and temporary configuration files to this directory.
+          chmod 777 zap-reports
+
+          # Start the ZAP container and scan the application.
           docker run --rm \
             -v "$PWD/zap-reports:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py \
-            -t "${{ vars.ZAP_TARGET_URL }}" \
+            -t "$ZAP_TARGET_URL" \
             -r zap-report.html
 
+      # Upload the HTML report even if the scan step fails.
       - name: Upload ZAP Report
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-
         with:
           name: zap-baseline-report
           path: zap-reports/zap-report.html
