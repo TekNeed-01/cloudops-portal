@@ -14,7 +14,7 @@ updates:
 
 # Wait seven days before proposing newly published versions.
     cooldown:
-      default-days: 7
+      default-days: 365
 
     # Limit the number of open update pull requests.
     open-pull-requests-limit: 0
