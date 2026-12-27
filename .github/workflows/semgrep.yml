@@ -1,4 +1,12 @@
-name: Semgrep SAST Scan
+# =====================================================
+# DEVSECOPS - APPLICATION SECURITY PIPELINE
+# =====================================================
+
+name: Application Security Pipeline
+
+# =====================================================
+# PIPELINE TRIGGERS
+# =====================================================
 
 on:
   push:
@@ -15,20 +23,54 @@ permissions:
   contents: read
 
 jobs:
+
+  # =====================================================
+  # JOB 1 - GITLEAKS SECRET SCANNING
+  # =====================================================
+
+  gitleaks:
+    name: Gitleaks Secret Scan
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+
+      # Check out the repository with full Git history.
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # Scan the repository for exposed secrets.
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+          # Uncomment only if gitleaks.toml exists in this repository.
+          # GITLEAKS_CONFIG: gitleaks.toml
+
+
+  # =====================================================
+  # JOB 2 - SEMGREP STATIC APPLICATION SECURITY SCANNIN
+  # =====================================================
+
   semgrep:
     name: Semgrep Static Application Security Testing
     runs-on: ubuntu-latest
 
+    # Run Semgrep only after Gitleaks succeeds.
+    needs: gitleaks
+
     steps:
-      # =====================================================
-      # CHECKOUT SOURCE CODE
-      # =====================================================
+
+      # Check out the application source code.
       - name: Checkout Repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
-      # =====================================================
-      # DEVSECOPS - SEMGREP SAST SCANNING
-      # =====================================================
+      # Run Semgrep security scanning.
       - name: Run Semgrep
         run: |
           docker run --rm \
